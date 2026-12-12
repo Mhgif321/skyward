@@ -1,7 +1,7 @@
 [device]
 codename = "warsaw"
 brand = "Redmi"
-model = "REDMI K90 Ultra"
+model = "REDMI K100"
 ab = true
 soc = { hans = "骁龙®8至尊版移动平台", hant = "Snapdragon® 8 Elite 行動平台", en = "Snapdragon® 8 Elite Mobile Platform" }
 os_version_prop = "ro.mi.os.version.incremental"
@@ -72,11 +72,13 @@ probe = "http://connect.rom.miui.com/generate_204"
 server = "https://update.miui.com/updates/miotaV3.php"
 
 # The stock build the recovery is made on: the Chinese system's
-# OS3.0.309.0, whose full update package on the phone maker's own download
+# OS4.0.11.0, whose full update package on the phone maker's own download
 # server holds the recovery partition the recovery is built on top of.
 [stock]
-version = "OS3.0.309.0.WHPCNXM"
-package = "https://bkt-sgp-miui-ota-update-alisgp.oss-ap-southeast-1.aliyuncs.com/OS3.0.309.0.WHPCNXM/warsaw-ota_full-OS3.0.309.0.WHPCNXM-user-16.0-40ade56b61.zip"
+version = "OS4.0.11.0.XHPCNXM"
+package = "https://bkt-sgp-miui-ota-update-alisgp.oss-ap-southeast-1.aliyuncs.com/OS4.0.11.0.XHPCNXM/warsaw-ota_full-OS4.0.11.0.XHPCNXM-user-17.0-7f5037c949.zip"
+# Stale for now: the old OS3.0.309 base's hash. Run the stock-hash workflow
+# and put the SHA-256 it prints here, before running the Build workflow.
 recovery = "b0e79e0e71706d58c8fbb2a7a6bff35f40fc3f8bfa624c8f532a673a81020104"
 
 # qcom-hv-haptics (qcom,hv-haptics in its dtbo), whose driver says the
