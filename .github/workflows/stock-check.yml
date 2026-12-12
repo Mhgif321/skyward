@@ -25,7 +25,7 @@ jobs:
       - name: Build the packer
         run: cargo build --locked --release -p skyward-pack
       - name: Take the properties and init scripts out of the package
-        run: target/release/skyward-pack described --config devices/warsaw.toml --partition odm --partition vendor --partition system --out check
+        run: target/release/skyward-pack described --config devices/warsaw.toml --out check
       - name: Hold them against the configuration
         run: |
           set -u
