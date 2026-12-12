@@ -1,0 +1,60 @@
+name: Stock recovery hash
+# Prints the SHA-256 of the recovery partition in the stock build the
+# devices/warsaw.toml [stock] section names, without downloading the whole
+# package. With the hash in the configuration stale, skyward-pack refuses
+# to write the extracted image and prints the true one in its error; this
+# workflow parses it out. Run once, copy the printed hash into the
+# configuration's recovery = "...", then run the Build workflow with
+# device=warsaw. Re-run after the hash is in: the extraction then
+# succeeds, and the stock recovery is kept as an artifact for rollback.
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: always
+jobs:
+  hash:
+    name: Print the stock recovery's SHA-256
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Build the packer
+        run: cargo build --locked --release -p skyward-pack
+      - name: Take the recovery out of the stock package, and print its SHA-256
+        id: take
+        run: |
+          set +e
+          out=$(target/release/skyward-pack stock --config devices/warsaw.toml --out stock/recovery.img 2>&1)
+          status=$?
+          printf '%s\n' "$out"
+          if [ "$status" -eq 0 ]; then
+            sum=$(sha256sum stock/recovery.img | cut -d' ' -f1)
+            note='The hash in devices/warsaw.toml already matches. Run the Build workflow with device=warsaw now.'
+          else
+            sum=$(printf '%s' "$out" | grep -oE 'has the SHA-256 [0-9a-f]{64}' | grep -oE '[0-9a-f]{64}')
+            test -n "$sum" || { echo '::error::no SHA-256 found in the packer output above'; exit 1; }
+            note='Copy the hash above into recovery = "..." in devices/warsaw.toml, then run the Build workflow with device=warsaw.'
+          fi
+          echo "sum=$sum" >> "$GITHUB_OUTPUT"
+          {
+            echo '### Stock recovery SHA-256'
+            echo ''
+            echo '```'
+            echo "$sum"
+            echo '```'
+            echo ''
+            echo "$note"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the stock recovery for rollback
+        if: hashFiles('stock/recovery.img') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: stock-recovery
+          path: stock/recovery.img
+          if-no-files-found: error
+          retention-days: 90
