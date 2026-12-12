@@ -1,0 +1,111 @@
+name: Stock config check
+# Holds devices/warsaw.toml against the phone's own firmware before an
+# image is built: takes the build properties and the init scripts out of
+# the stock package the configuration names, reading only the parts of it
+# those files take, and prints how the screen size, the codename, the
+# build version and the names of the touch, WLAN and vibration drivers
+# compare with what the configuration says. It changes nothing, and can
+# run beside the Build workflow.
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: always
+jobs:
+  check:
+    name: Check the configuration against the stock package
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Build the packer
+        run: cargo build --locked --release -p skyward-pack
+      - name: Take the properties and init scripts out of the package
+        run: target/release/skyward-pack described --config devices/warsaw.toml --partition odm --partition vendor --partition system --out check
+      - name: Hold them against the configuration
+        run: |
+          set -u
+          fail=0
+          props=$(find check -type f -name build.prop)
+          if [ -z "$props" ]; then
+            echo '::error::no build.properties were taken out of the package'
+            exit 1
+          fi
+          value() { grep -hE "^$1=" $props 2>/dev/null | head -n1 | cut -d= -f2- | tr -d '\r' || true; }
+          say() { echo "$1"; echo "$1" >> "$GITHUB_STEP_SUMMARY"; }
+
+          say '### Stock config check'
+          say ''
+          say '**How devices/warsaw.toml compares with the phone'"'"'s own firmware:**'
+          say ''
+          say '| what | the firmware says | the configuration says | verdict |'
+          say '|---|---|---|---|'
+
+          expected=$(python3 -c 'import tomllib;d=tomllib.load(open("devices/warsaw.toml","rb"))["display"];print(str(d["width"])+","+str(d["height"]))')
+          screen=$(value 'persist.sys.miui_resolution')
+          if [ -z "$screen" ]; then
+            say "| screen size | not in the build.properties taken | $expected | inconclusive |"
+          elif [ "$screen" = "$expected" ]; then
+            say "| screen size | $screen | $expected | match |"
+          else
+            say "| screen size | $screen | $expected | MISMATCH |"
+            echo "::error::the firmware says the screen is $screen, and devices/warsaw.toml says $expected"
+            fail=1
+          fi
+
+          device=$(value 'ro.product.device')
+          [ -n "$device" ] || device=$(value 'ro.product.vendor.device')
+          [ -n "$device" ] || device=$(value 'ro.product.odm.device')
+          codename=$(grep -hE '^codename = ' devices/warsaw.toml | cut -d'"' -f2 || true)
+          if [ -z "$device" ]; then
+            say "| codename | not in the build.properties taken | $codename | inconclusive |"
+          elif [ "$device" = "$codename" ]; then
+            say "| codename | $device | $codename | match |"
+          else
+            say "| codename | $device | $codename | MISMATCH |"
+            echo "::error::the firmware calls the phone $device, and devices/warsaw.toml says $codename"
+            fail=1
+          fi
+
+          version=$(value 'ro.mi.os.version.incremental')
+          stock=$(grep -hE '^version = ' devices/warsaw.toml | cut -d'"' -f2 || true)
+          if [ -z "$version" ]; then
+            say "| build version | not in the build.properties taken | $stock | inconclusive |"
+          elif [ "$version" = "$stock" ]; then
+            say "| build version | $version | $stock | match |"
+          else
+            say "| build version | $version | $stock | MISMATCH |"
+            echo "::error::the package is $version, and devices/warsaw.toml is built on $stock"
+            fail=1
+          fi
+
+          market=$(value 'ro.product.marketname')
+          [ -n "$market" ] || market=$(value 'ro.product.odm.marketname')
+          [ -n "$market" ] || market=$(value 'ro.product.vendor.marketname')
+          say ''
+          say "The firmware names the phone: \`${market:-not in the build.properties taken}\`. The configuration's model is only what the image prints."
+          say ''
+          say '**Names the configuration relies on, as found in the files taken:**'
+          say ''
+          say '| name | what it is | found |'
+          say '|---|---|---|'
+          for entry in 'goodix_core|touch driver' 'qca_cld3_kiwi_v2|WLAN driver' 'hv-haptics|vibration driver'; do
+            name=${entry%%|*}
+            what=${entry##*|}
+            if grep -rqs -- "$name" check; then
+              say "| $name | $what | yes |"
+            else
+              say "| $name | $what | not named here; inconclusive |"
+            fi
+          done
+          say ''
+          if [ "$fail" -eq 0 ]; then
+            say 'No contradiction found. Run the Build workflow with device=warsaw.'
+          else
+            say 'The configuration contradicts the firmware above; correct devices/warsaw.toml before flashing an image built from it.'
+          fi
+          exit "$fail"
