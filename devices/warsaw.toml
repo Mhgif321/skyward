@@ -77,9 +77,9 @@ server = "https://update.miui.com/updates/miotaV3.php"
 [stock]
 version = "OS4.0.11.0.XHPCNXM"
 package = "https://bkt-sgp-miui-ota-update-alisgp.oss-ap-southeast-1.aliyuncs.com/OS4.0.11.0.XHPCNXM/warsaw-ota_full-OS4.0.11.0.XHPCNXM-user-17.0-7f5037c949.zip"
-# Stale for now: the old OS3.0.309 base's hash. Run the stock-hash workflow
-# and put the SHA-256 it prints here, before running the Build workflow.
-recovery = "b0e79e0e71706d58c8fbb2a7a6bff35f40fc3f8bfa624c8f532a673a81020104"
+Stale for now: the old OS3.0.309 base's hash. Run the stock-hash workflow
+and put the SHA-256 it prints here, before running the Build workflow.
+recovery = "de5763abea1822b23d54965dc4c6155e2f6b56f8d6a89d60e7c4a03c2ade4647"
 
 # qcom-hv-haptics (qcom,hv-haptics in its dtbo), whose driver says the
 # motor's resonant frequency as the 17 Ultra's does; the click is made from
